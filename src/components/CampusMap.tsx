@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { MapPin, Search, Phone, Bus, BookOpen, Clock, Award } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { MapPin, Search, Phone, Bus, BookOpen, Clock, Award, Cloud, Sun, CloudRain, Snowflake, Wind, RefreshCw, ExternalLink } from 'lucide-react';
 import { MapPlace, CampusLifeInfo } from '../types';
 import { useLanguage } from '../i18n';
 
@@ -13,6 +13,70 @@ export default function CampusMap({ places, lifeInfo }: MapProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState(places[0]?.id || '');
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // weather states
+  const [weather, setWeather] = useState<any>(null);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+
+  const fetchWeather = async () => {
+    setWeatherLoading(true);
+    setWeatherError(null);
+    try {
+      const res = await fetch('/api/weather');
+      if (!res.ok) throw new Error('Failed to fetch weather');
+      const data = await res.json();
+      setWeather(data);
+    } catch (err: any) {
+      console.error('Failed to load weather:', err);
+      setWeatherError(err.message || 'Error');
+    } finally {
+      setWeatherLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchWeather();
+  }, []);
+
+  const getWeatherIcon = (cond: string, needUmbrella: boolean) => {
+    const c = cond ? cond.toLowerCase() : '';
+    if (needUmbrella || c.includes('rain') || c.includes('shower') || c.includes('drizzle')) return <CloudRain className="w-8 h-8 text-blue-500" />;
+    if (c.includes('snow') || c.includes('freeze')) return <Snowflake className="w-8 h-8 text-sky-400" />;
+    if (c.includes('cloud') || c.includes('overcast')) return <Cloud className="w-8 h-8 text-slate-400" />;
+    if (c.includes('wind') || c.includes('storm')) return <Wind className="w-8 h-8 text-teal-500" />;
+    return <Sun className="w-8 h-8 text-amber-500" />;
+  };
+
+  const getWeatherTheme = (cond: string, needUmbrella: boolean) => {
+    if (needUmbrella) return {
+      cardBg: "bg-blue-50/70 border-blue-200/65 shadow-sm",
+      accentBadge: "bg-blue-600 text-white",
+      statusText: language === 'ko' ? '강우・우산 필요 ☔' : '下雨・带好雨伞 ☔',
+    };
+    const c = cond ? cond.toLowerCase() : '';
+    if (c.includes('snow')) return {
+      cardBg: "bg-sky-50/70 border-sky-200/65 shadow-sm",
+      accentBadge: "bg-sky-500 text-white",
+      statusText: language === 'ko' ? '강설・우산 필요 ❄️' : '有降雪・带伞防寒 ❄️',
+    };
+    if (c.includes('cloud') || c.includes('overcast')) return {
+      cardBg: "bg-slate-50/70 border-slate-200 shadow-sm",
+      accentBadge: "bg-slate-550 text-white",
+      statusText: language === 'ko' ? '날씨 흐림 ☁️' : '多云微凉 ☁️',
+    };
+    return {
+      cardBg: "bg-amber-50/65 border-amber-200/50 shadow-sm",
+      accentBadge: "bg-amber-500 text-white",
+      statusText: language === 'ko' ? '맑음・우산 불필요 ☀️' : '晴空万里・无需带伞 ☀️',
+    };
+  };
+
+  const weatherTheme = weather ? getWeatherTheme(weather.condition, weather.needUmbrella) : {
+    cardBg: "bg-slate-50/65 border-slate-200 shadow-sm",
+    accentBadge: "bg-slate-500 text-white",
+    statusText: language === 'ko' ? '조회 중...' : '正在查询...'
+  };
 
   const currentPlace = places.find(p => p.id === selectedPlaceId) || places[0];
 
@@ -190,6 +254,96 @@ export default function CampusMap({ places, lifeInfo }: MapProps) {
         {/* Selected Landmark Details Panel (Right Columns) */}
         <div id="landmark-details-drawer" className="lg:col-span-4 space-y-4 animate-fade-in">
           
+          {/* 🌤️ Cheongju Live Weather Card Grounded by Google Search */}
+          <div className={`rounded-xl border p-4 transition-all duration-305 ${weatherTheme.cardBg}`}>
+            <div className="flex items-center justify-between border-b pb-2.5 mb-2.5 border-slate-200/40">
+              <div className="flex items-center gap-2">
+                <span className="text-sm">🌤️</span>
+                <div>
+                  <h4 className="font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                    {language === 'ko' ? '실시간 캠퍼스 기상' : '实时校区气象'}
+                  </h4>
+                  <p className="text-[9.5px] text-slate-400 font-semibold">
+                    {language === 'ko' ? '청주 본교 구글 검색 연동' : '清州本校谷歌实时检索'}
+                  </p>
+                </div>
+              </div>
+              <button 
+                onClick={fetchWeather}
+                disabled={weatherLoading}
+                className="p-1 hover:bg-black/5 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                title={language === 'ko' ? '기상 정보 새로고침' : '刷新气象数据'}
+              >
+                <RefreshCw className={`w-3 h-3 text-slate-500 ${weatherLoading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+
+            {weatherLoading ? (
+              <div className="flex flex-col items-center justify-center py-5 space-y-2">
+                <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                <span className="text-[10px] text-slate-400 font-bold">
+                  {language === 'ko' ? '실시간 기상 정보 검색 중...' : '正在检索最新天气...'}
+                </span>
+              </div>
+            ) : weatherError ? (
+              <div className="text-center py-3">
+                <p className="text-[10px] text-rose-500 font-bold">
+                  {language === 'ko' ? '날씨 조회를 실패했습니다.' : '无法连接气象台'}
+                </p>
+                <button onClick={fetchWeather} className="text-[9px] text-blue-500 font-bold underline mt-1 cursor-pointer">
+                  {language === 'ko' ? '재시도' : '重试'}
+                </button>
+              </div>
+            ) : weather ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    {getWeatherIcon(weather.condition, weather.needUmbrella)}
+                    <div>
+                      <div className="flex items-baseline gap-0.5">
+                        <span className="text-xl font-black text-slate-800 tracking-tight">{weather.temperature}</span>
+                        <span className="text-[11px] font-bold text-slate-500">°C</span>
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-400 block leading-none mt-0.5">
+                        {language === 'ko' ? `상태: ${weather.condition} | 습도: ${weather.humidity}` : `状态: ${weather.condition} | 湿度: ${weather.humidity}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={`px-2 py-0.5 rounded-full text-[9px] font-bold shadow-xs ${weatherTheme.accentBadge}`}>
+                    {weatherTheme.statusText}
+                  </div>
+                </div>
+
+                <p className="text-[10.5px] text-slate-650 font-bold leading-normal bg-white/70 backdrop-blur-xs p-2 rounded-lg border border-white/55">
+                  {language === 'ko' ? weather.descriptionKo : weather.descriptionZh}
+                </p>
+
+                <div className="flex items-center justify-between text-[8.5px] text-slate-400 font-bold border-t border-slate-200/30 pt-2">
+                  <span>
+                    {language === 'ko' ? `조회: ${weather.lastUpdated}` : `查询: ${weather.lastUpdated}`}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <span>{language === 'ko' ? '출처:' : '来源:'}</span>
+                    {weather.sources?.map((src: any, i: number) => (
+                      <a 
+                        key={i} 
+                        href={src.uri} 
+                        target="_blank" 
+                        rel="noreferrer referrer" 
+                        className="text-blue-500 hover:underline flex items-center gap-0.5"
+                      >
+                        {src.title.length > 10 ? src.title.slice(0, 10) + '...' : src.title}
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+          </div>
+
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
             
             <div className="flex items-center gap-1.5 border-b border-slate-100 pb-3">
