@@ -1,0 +1,8 @@
+{
+  "name": "清州大学中韩双语校园通 C-Connect",
+  "description": "专属于韩国清州大学（청주대학교）中韩学子的实名制学友圈与生活资讯平台。包含双语交互式校园地图、食堂菜单测评、二手旧集市、失物分发中心、以及选课建议书。",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
